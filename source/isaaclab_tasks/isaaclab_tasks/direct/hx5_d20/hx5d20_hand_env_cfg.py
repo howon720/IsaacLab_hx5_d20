@@ -62,7 +62,7 @@ class EventCfg:
             "distribution": "gaussian",
         },
     )
-    # 일단 제거 : 강건성 높일려고 로봇 핸드 초기 위치 조금씩 바꾸는 거임 오프셋에 대체
+    # 로봇 핸드 초기 위치 랜덤 오프셋
     robot_tendon_properties = EventTerm(
         func=mdp.randomize_fixed_tendon_parameters,
         min_step_count_between_reset=720,

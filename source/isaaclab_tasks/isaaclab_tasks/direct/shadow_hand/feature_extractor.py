@@ -65,7 +65,7 @@ class FeatureExtractorCfg:
     load_checkpoint: bool = False
     """If True, the feature extractor model is loaded from a checkpoint. Default is False."""
 
-    write_image_to_file: bool = False
+    write_image_to_file: bool = True
     """If True, the images from the camera sensor are written to file. Default is False."""
 
 

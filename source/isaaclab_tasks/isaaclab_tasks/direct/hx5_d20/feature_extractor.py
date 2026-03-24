@@ -19,7 +19,7 @@ class FeatureExtractorNetwork(nn.Module):
 
     def __init__(self):
         super().__init__()
-        num_channel = 7
+        num_channel = 7    # for Sim-to-Real  4  org : 7
         self.cnn = nn.Sequential(
             nn.Conv2d(num_channel, 16, kernel_size=6, stride=2, padding=0),
             nn.ReLU(),
@@ -49,7 +49,7 @@ class FeatureExtractorNetwork(nn.Module):
     def forward(self, x):
         x = x.permute(0, 3, 1, 2)
         x[:, 0:3, :, :] = self.data_transforms(x[:, 0:3, :, :])
-        x[:, 4:7, :, :] = self.data_transforms(x[:, 4:7, :, :])
+        x[:, 4:7, :, :] = self.data_transforms(x[:, 4:7, :, :])     # for Sim-to-Real
         cnn_x = self.cnn(x)
         out = self.linear(cnn_x.view(-1, 128))
         return out
@@ -65,7 +65,7 @@ class FeatureExtractorCfg:
     load_checkpoint: bool = False
     """If True, the feature extractor model is loaded from a checkpoint. Default is False."""
 
-    write_image_to_file: bool = False
+    write_image_to_file: bool = True   # camera offset 확인
     """If True, the images from the camera sensor are written to file. Default is False."""
 
 
@@ -129,8 +129,8 @@ class FeatureExtractor:
             tuple[torch.Tensor, torch.Tensor, torch.Tensor]: Preprocessed RGB, depth, and segmentation
         """
         rgb_img = rgb_img / 255.0
-        # process depth image
-        depth_img[depth_img == float("inf")] = 0
+        # process depth image     # 해당 부분 Sim-to-Real시 조정 필요
+        depth_img[depth_img == float("inf")] = 0   
         depth_img /= 5.0
         depth_img /= torch.max(depth_img)
         # process segmentation image
@@ -138,6 +138,16 @@ class FeatureExtractor:
         mean_tensor = torch.mean(segmentation_img, dim=(1, 2), keepdim=True)
         segmentation_img -= mean_tensor
         return rgb_img, depth_img, segmentation_img
+
+    # def _preprocess_images(      # for Sim-to-Real
+    #     self, rgb_img: torch.Tensor, depth_img: torch.Tensor
+    # ) -> tuple[torch.Tensor, torch.Tensor]:
+
+    #     rgb_img = rgb_img / 255.0
+    #     depth_img[depth_img == float("inf")] = 0
+    #     depth_img /= 5.0
+    #     depth_img /= torch.max(depth_img)
+    #     return rgb_img, depth_img
 
     def _save_images(self, rgb_img: torch.Tensor, depth_img: torch.Tensor, segmentation_img: torch.Tensor):
         """Writes image buffers to file.
@@ -147,9 +157,13 @@ class FeatureExtractor:
             depth_img (torch.Tensor): Depth image tensor. Shape: (N, H, W, 1).
             segmentation_img (torch.Tensor): Segmentation image tensor. Shape: (N, H, W, 3).
         """
-        save_images_to_file(rgb_img, "shadow_hand_rgb.png")
-        save_images_to_file(depth_img, "shadow_hand_depth.png")
-        save_images_to_file(segmentation_img, "shadow_hand_segmentation.png")
+        save_images_to_file(rgb_img, "hx5d20_hand_rgb.png")
+        save_images_to_file(depth_img, "hx5d20_hand_depth.png")
+        save_images_to_file(segmentation_img, "hx5d20_hand_segmentation.png")
+
+    # def _save_images(self, rgb_img: torch.Tensor, depth_img: torch.Tensor):   # for Sim-to-Real
+    #     save_images_to_file(rgb_img, "hx5d20_hand_rgb.png")
+    #     save_images_to_file(depth_img, "hx5d20_hand_depth.png")
 
     def step(
         self, rgb_img: torch.Tensor, depth_img: torch.Tensor, segmentation_img: torch.Tensor, gt_pose: torch.Tensor
@@ -196,3 +210,30 @@ class FeatureExtractor:
             img_input = torch.cat((rgb_img, depth_img, segmentation_img), dim=-1)
             predicted_pose = self.feature_extractor(img_input)
             return None, predicted_pose
+
+    # def step(
+    #     self, rgb_img: torch.Tensor, depth_img: torch.Tensor, gt_pose: torch.Tensor   # for Sim-to-Real
+    # ) -> tuple[torch.Tensor, torch.Tensor]:
+
+    #     rgb_img, depth_img = self._preprocess_images(rgb_img, depth_img)
+
+    #     if self.cfg.write_image_to_file:
+    #         self._save_images(rgb_img, depth_img)
+
+    #     if self.cfg.train:
+    #         with torch.enable_grad():
+    #             with torch.inference_mode(False):
+    #                 img_input = torch.cat((rgb_img, depth_img), dim=-1)
+    #                 self.optimizer.zero_grad()
+
+    #                 predicted_pose = self.feature_extractor(img_input)
+    #                 pose_loss = self.l2_loss(predicted_pose, gt_pose.clone()) * 100
+
+    #                 pose_loss.backward()
+    #                 self.optimizer.step()
+    #                 ...
+    #                 return pose_loss, predicted_pose
+    #     else:
+    #         img_input = torch.cat((rgb_img, depth_img), dim=-1)
+    #         predicted_pose = self.feature_extractor(img_input)
+    #         return None, predicted_pose
